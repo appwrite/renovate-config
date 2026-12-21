@@ -103,6 +103,13 @@ To choose the projects yourself, pass `directories` (space or newline separated,
       directories: server-side-rendering example-blog
 ```
 
+Both jobs run on `ubuntu-latest`. To run them somewhere else, for example on a self-hosted runner when the organization's hosted minutes are used up, pass `runs-on`:
+
+```yaml
+    with:
+      runs-on: gcrunner=${{ github.run_id }}-verify
+```
+
 When nothing is found the `build` jobs are skipped and only `detect projects` runs, which auto-merge does not count, so the repository still counts as having no CI instead of passing on nothing. The jobs check out with a read-only `GITHUB_TOKEN` and receive no secrets, because they run dependency install scripts from the PR.
 
 ## Per-repository settings
