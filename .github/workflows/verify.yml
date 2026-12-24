@@ -368,11 +368,21 @@ jobs:
         with:
           sdk: ${{ steps.inspect.outputs.dart }}
 
-      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+      # Installed directly rather than with subosito/flutter-action: that is a composite action
+      # calling actions/cache by tag, which organizations requiring full-length SHA pins refuse
+      # before any job starts. Not cached, since the job runs PR code that could alter the SDK.
+      - name: setup flutter
         if: steps.inspect.outputs.dart == 'flutter'
-        with:
-          channel: stable
-          cache: true
+        run: |
+          manifest=$(curl -fsSL https://storage.googleapis.com/flutter_infra_release/releases/releases_linux.json)
+          release=$(jq -ce '.current_release.stable as $hash | first(.releases[] | select(.hash == $hash and .channel == "stable" and (.dart_sdk_arch // "x64") == "x64"))' <<<"$manifest")
+          archive="$RUNNER_TEMP/flutter.tar.xz"
+          curl -fsSL -o "$archive" "$(jq -r .base_url <<<"$manifest")/$(jq -r .archive <<<"$release")"
+          echo "$(jq -r .sha256 <<<"$release")  $archive" | sha256sum -c -
+          tar -xJf "$archive" -C "$RUNNER_TEMP"
+          rm "$archive"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/flutter/bin/flutter" --version
 
       - name: install (${{ steps.inspect.outputs.dart == 'flutter' && 'flutter' || 'dart' }})
         if: steps.inspect.outputs.dart
