@@ -107,7 +107,9 @@ jobs:
         if: steps.plan.outputs.skip != 'true'
         env:
           IMAGE: ${{ steps.plan.outputs.published }}
-        run: echo "count=$(.github/scripts/rebuild-images.sh count "$IMAGE")" >> "$GITHUB_OUTPUT"
+        run: |
+          count=$(.github/scripts/rebuild-images.sh count "$IMAGE")
+          echo "count=$count" >> "$GITHUB_OUTPUT"
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: steps.published.outputs.count && steps.published.outputs.count != '0' && steps.plan.outputs.candidate == 'rebuild-candidate'
@@ -118,19 +120,23 @@ jobs:
           persist-credentials: false
 
       # No cache and a fresh base pull, so distro packages come from today's repositories.
+      # Trivy reads every layer the way the first one is compressed, so it can't scan gzipped layers on
+      # an uncompressed base. Exporting all of them uncompressed keeps them alike.
       - name: build head
         if: steps.published.outputs.count && steps.published.outputs.count != '0' && steps.plan.outputs.candidate == 'rebuild-candidate'
         env:
           CONTEXT: source/${{ matrix.context || '.' }}
           TARGET: ${{ matrix.target }}
-        run: docker build --pull --no-cache --platform linux/amd64 ${TARGET:+--target "$TARGET"} --tag rebuild-candidate "$CONTEXT"
+        run: docker build --pull --no-cache --platform linux/amd64 ${TARGET:+--target "$TARGET"} --output type=image,name=rebuild-candidate,compression=uncompressed,force-compression=true "$CONTEXT"
 
       - name: scan head
         id: candidate
         if: steps.published.outputs.count && steps.published.outputs.count != '0'
         env:
           IMAGE: ${{ steps.plan.outputs.candidate }}
-        run: echo "count=$(.github/scripts/rebuild-images.sh count "$IMAGE")" >> "$GITHUB_OUTPUT"
+        run: |
+          count=$(.github/scripts/rebuild-images.sh count "$IMAGE")
+          echo "count=$count" >> "$GITHUB_OUTPUT"
 
       - name: decide
         id: decide
