@@ -133,7 +133,8 @@ pr() {
     echo "$log: skip, major update needs a maintainer's approval on ${sha:0:7}"; return
   fi
   if [ -z "$approver" ]; then
-    verdict=$(jq -r --arg apps "$BOT_APPS" --arg names "$BOT_CHECKS" '[.[] | select((.name as $name | $names | split(" ") | index($name)) and .status == "completed" and (.app.slug as $slug | $apps | split(" ") | index($slug)))] | last | .output.title // ""' <<< "$runs")
+    # GitHub lists the newest check run first, and a commit can carry one under each name, so the newest id wins.
+    verdict=$(jq -r --arg apps "$BOT_APPS" --arg names "$BOT_CHECKS" '[.[] | select((.name as $name | $names | split(" ") | index($name)) and .status == "completed" and (.app.slug as $slug | $apps | split(" ") | index($slug)))] | sort_by(.id) | last | .output.title // ""' <<< "$runs")
     if [[ "$verdict" == 'Tier S'* ]]; then
       approver="review bot Tier S"
     fi
