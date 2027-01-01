@@ -11,10 +11,10 @@ set -euo pipefail
 # The Renovate app, as a PR's author login and as a search qualifier.
 AUTHOR='renovate-appwrite[bot]'
 SEARCH_AUTHOR='app/renovate-appwrite'
-# The review bot. Its GitHub App was renamed from hansi-codes to appwrite.
+# The review bot. Its GitHub App was renamed from hansi-codes to appwrite, and its check run from Hansi to Appwrite.
 BOTS='appwrite[bot] hansi-codes[bot]'
 BOT_APPS='appwrite hansi-codes'
-BOT_CHECK='Hansi'
+BOT_CHECKS='Appwrite Hansi'
 # Review apps whose check runs are verdicts, not CI: a maintainer's approval stands even when one of them fails.
 REVIEW_APPS='appwrite hansi-codes tenki-reviewer'
 # The verify workflow's detection job: it passes even when it finds nothing to build.
@@ -133,13 +133,13 @@ pr() {
     echo "$log: skip, major update needs a maintainer's approval on ${sha:0:7}"; return
   fi
   if [ -z "$approver" ]; then
-    verdict=$(jq -r --arg apps "$BOT_APPS" --arg name "$BOT_CHECK" '[.[] | select(.name == $name and .status == "completed" and (.app.slug as $slug | $apps | split(" ") | index($slug)))] | last | .output.title // ""' <<< "$runs")
+    verdict=$(jq -r --arg apps "$BOT_APPS" --arg names "$BOT_CHECKS" '[.[] | select((.name as $name | $names | split(" ") | index($name)) and .status == "completed" and (.app.slug as $slug | $apps | split(" ") | index($slug)))] | last | .output.title // ""' <<< "$runs")
     if [[ "$verdict" == 'Tier S'* ]]; then
-      approver="$BOT_CHECK Tier S"
+      approver="review bot Tier S"
     fi
   fi
   if [ -z "$approver" ]; then
-    echo "$log: skip, ${sha:0:7} is not approved by the review bot or a maintainer${verdict:+ ($BOT_CHECK: $verdict)}"; return
+    echo "$log: skip, ${sha:0:7} is not approved by the review bot or a maintainer${verdict:+ (review bot: $verdict)}"; return
   fi
 
   method=$(merge_method "$repository" "$(jq -r '.base.ref' <<< "$pull")")
